@@ -1,0 +1,63 @@
+= Starter's guide to Flutter with Supabase
+Julian Schreiber
+:doctype: book
+:lang: en
+:toc:
+:toc-title: Table of Contents
+:sectnums:
+:chapter-signifier: Chapter
+:figure-caption: Figure
+:table-caption: Table
+:imagesdir: images
+:toclevels: 3
+:icons: font
+:source-highlighter: rouge
+:experimental:
+:autofit-option:
+:pdf-theme: spengergasse
+:pdf-themesdir: {docdir}/themes
+:pdf-fontsdir: {docdir}/fonts
+
+toc::[]
+
+include::chapters/00-front-matter.adoc[]
+
+include::chapters/01-introduction.adoc[]
+
+include::chapters/02-setup.adoc[]
+
+include::chapters/03-flutter-fundamentals.adoc[]
+
+include::chapters/04-database.adoc[]
+
+include::chapters/05-authentication.adoc[]
+
+include::chapters/06-row-level-security.adoc[]
+
+include::chapters/07-realtime.adoc[]
+
+include::chapters/08-storage.adoc[]
+
+include::chapters/09-app-structure.adoc[]
+
+include::chapters/10-pitfalls-next-steps.adoc[]
+
+
+[bibliography]
+== References
+
+All online sources were last accessed on 23 December 2026.
+
+* [[[flutter-docs]]] Flutter Documentation. https://docs.flutter.dev
+* [[[flutter-install]]] Flutter Documentation: Quick start. https://docs.flutter.dev/get-started/quick
+* [[[flutter-hot-reload]]] Flutter Documentation: Hot reload. https://docs.flutter.dev/tools/hot-reload
+* [[[flutter-architecture]]] Flutter Documentation: Guide to app architecture. https://docs.flutter.dev/app-architecture/guide
+* [[[image-picker]]] image_picker package. https://pub.dev/packages/image_picker
+* [[[postgres-rls]]] PostgreSQL Documentation: Row Security Policies. https://www.postgresql.org/docs/current/ddl-rowsecurity.html
+* [[[supabase-docs]]] Supabase Documentation. https://supabase.com/docs
+* [[[supabase-flutter]]] supabase_flutter package. https://pub.dev/packages/supabase_flutter
+* [[[supabase-keys]]] Supabase Documentation: API keys. https://supabase.com/docs/guides/api/api-keys
+* [[[supabase-passwords]]] Supabase Documentation: Password-based Auth. https://supabase.com/docs/guides/auth/passwords
+* [[[supabase-rls]]] Supabase Documentation: Row Level Security. https://supabase.com/docs/guides/database/postgres/row-level-security
+* [[[supabase-realtime]]] Supabase Documentation: Postgres Changes. https://supabase.com/docs/guides/realtime/postgres-changes
+* [[[supabase-buckets]]] Supabase Documentation: Storage Buckets. https://supabase.com/docs/guides/storage/buckets/fundamentals

@@ -1,0 +1,88 @@
+== Structuring Your App
+
+The app now has all the features we planned.
+This chapter improves the code, so that it is easier to change and test.
+
+=== Separating UI and Data Logic
+
+At the moment, `TodoListScreen` has two jobs: it draws the list, and it knows the names of tables and columns.
+The Flutter documentation recommends dividing an app into a *UI layer* and a *data layer* <<flutter-architecture>>.
+In the data layer, a *repository* is responsible for one type of data:
+
+.lib/todo_repository.dart
+[source,dart]
+----
+class TodoRepository {
+  Stream<List<Todo>> watchAll() => supabase
+      .from('todos')
+      .stream(primaryKey: ['id'])
+      .order('created_at', ascending: true)
+      .map((rows) => rows.map(Todo.fromMap).toList());
+
+  Future<void> add(String title) =>
+      supabase.from('todos').insert({'title': title});
+
+  Future<void> setDone(int id, bool isDone) =>
+      supabase.from('todos').update({'is_done': isDone}).eq('id', id);
+
+  Future<void> delete(int id) => supabase.from('todos').delete().eq('id', id);
+}
+----
+
+The screen now only calls methods like `add` or `setDone`:
+
+.Change in lib/todo_list_screen.dart
+[source,dart]
+----
+final _repository = TodoRepository();
+late final Stream<List<Todo>> _todos = _repository.watchAll();
+
+Future<void> _toggleTodo(Todo todo, bool isDone) =>
+    _run(() => _repository.setDone(todo.id, isDone));
+
+Future<void> _deleteTodo(Todo todo) =>
+    _run(() => _repository.delete(todo.id));
+----
+
+In `_addTodo`, the last line becomes `await _run(() => _repository.add(title));`.
+If a table changes, you only have to adapt the repository. In a test, you can replace it with a version that returns fixed data.
+
+When the project grows, sort the files into folders such as `models`, `data`, `screens` and `widgets`.
+
+=== Introduction to State Management
+
+_State_ is all the data that can change while the app is running.
+*Local state* is only important for one widget, and `setState` is the right tool for it.
+*Shared state* is used by several widgets. For this, Flutter offers the class `ChangeNotifier`, which informs its listeners about changes.
+
+As an example, this class stores whether completed tasks are hidden:
+
+.lib/todo_filter.dart
+[source,dart]
+----
+class TodoFilter extends ChangeNotifier {
+  bool hideDone = false;
+
+  void toggle() {
+    hideDone = !hideDone;
+    notifyListeners();
+  }
+
+  List<Todo> apply(List<Todo> todos) =>
+      hideDone ? todos.where((todo) => !todo.isDone).toList() : todos;
+}
+----
+
+A `ListenableBuilder` rebuilds its part of the screen after every call of `notifyListeners`:
+
+.Example: using the filter
+[source,dart]
+----
+ListenableBuilder(
+  listenable: filter,
+  builder: (context, _) => Text('${filter.apply(todos).length} tasks'),
+)
+----
+
+Packages such as `provider`, `riverpod` or `bloc` make shared state easier in large apps.
+You do not need them for this app. It is better to understand `setState`, streams and `ChangeNotifier` first.

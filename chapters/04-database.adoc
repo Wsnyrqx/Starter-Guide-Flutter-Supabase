@@ -1,0 +1,132 @@
+== Working with the Database
+
+Now the tasks move from memory to a real database, so they are still there after a restart.
+
+=== Creating a Table in Supabase
+
+Open the SQL Editor in the dashboard and run:
+
+.Creating the table `todos`
+[source,sql]
+----
+create table public.todos (
+  id         bigint generated always as identity primary key,
+  title      text not null check (char_length(title) between 1 and 200),
+  is_done    boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table public.todos enable row level security;
+
+grant select, insert, update, delete
+  on public.todos to anon, authenticated;
+
+create policy "Temporary: everyone can do everything"
+  on public.todos for all to anon, authenticated
+  using (true) with check (true);
+----
+
+The database creates `id` and `created_at` by itself, and the `check` rule rejects titles that are empty or too long.
+
+WARNING: The temporary policy allows everyone with your publishable key to read and change all tasks. Only store test data until you replace it in <<Securing Data with Row Level Security>>.
+
+=== Reading Data
+
+Supabase automatically creates an API for your tables.
+The result of a query is a list of maps, one for each row.
+A constructor in the class `Todo` converts such a map into an object:
+
+.Addition to lib/todo.dart
+[source,dart]
+----
+factory Todo.fromMap(Map<String, dynamic> map) => Todo(
+  id: map['id'] as int,
+  title: map['title'] as String,
+  isDone: map['is_done'] as bool,
+);
+----
+
+In `_TodoListScreenState`, this replaces the old list `_todos`:
+
+.Change in lib/todo_list_screen.dart
+[source,dart]
+----
+late Future<List<Todo>> _todos = _loadTodos();
+
+Future<List<Todo>> _loadTodos() async {
+  final rows = await supabase
+      .from('todos')
+      .select()
+      .order('created_at', ascending: true);
+  return rows.map(Todo.fromMap).toList();
+}
+----
+
+You can also filter rows, for example with `.eq('is_done', false)`. This is the same as `where is_done = false` in SQL.
+
+=== Inserting, Updating and Deleting Data
+
+The other operations are called `insert`, `update` and `delete`.
+A request can fail, for example without an internet connection.
+The method `_run` therefore catches errors, and it loads the list again after every change:
+
+.Change in lib/todo_list_screen.dart
+[source,dart]
+----
+Future<void> _run(Future<void> Function() action) async {
+  try {
+    await action();
+    if (mounted) setState(() => _todos = _loadTodos());
+  } catch (error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Something went wrong. Try again.')),
+    );
+  }
+}
+
+Future<void> _addTodo() async {
+  final title = await Navigator.of(context).push<String>(
+    MaterialPageRoute(builder: (_) => const AddTodoScreen()),
+  );
+  if (title == null) return;
+  await _run(() => supabase.from('todos').insert({'title': title}));
+}
+
+Future<void> _toggleTodo(Todo todo, bool isDone) => _run(() =>
+    supabase.from('todos').update({'is_done': isDone}).eq('id', todo.id));
+
+Future<void> _deleteTodo(Todo todo) =>
+    _run(() => supabase.from('todos').delete().eq('id', todo.id));
+----
+
+Do not forget the filter `+.eq('id', ...)+` when you update or delete. It decides which rows are affected.
+
+=== Displaying Data with FutureBuilder
+
+A request takes some time. A `FutureBuilder` rebuilds its part of the screen when the result arrives.
+There are three cases to handle: error, loading and data.
+
+.New body in lib/todo_list_screen.dart
+[source,dart]
+----
+body: FutureBuilder<List<Todo>>(
+  future: _todos,
+  builder: (context, snapshot) {
+    if (snapshot.hasError) return const Text('Could not load tasks.');
+    if (!snapshot.hasData) return const CircularProgressIndicator();
+    final todos = snapshot.data!;
+    return ListView.builder(
+      itemCount: todos.length,
+      itemBuilder: (context, index) => TodoTile(
+        todo: todos[index],
+        onToggle: (isDone) => _toggleTodo(todos[index], isDone),
+        onDelete: () => _deleteTodo(todos[index]),
+      ),
+    );
+  },
+),
+----
+
+Never create the `Future` inside `build`.
+Flutter calls `build` very often, and every call would send a new request. This is why it is stored in `_todos`.

@@ -1,0 +1,128 @@
+== User Authentication
+
+Before every user can have their own tasks, the app has to know who is using it.
+
+=== Sign-up and Login with Email and Password
+
+Login with email and password is active in every new Supabase project.
+By default, new users have to confirm their email address first <<supabase-passwords>>.
+One screen, the `StatefulWidget` `AuthScreen`, is enough for both:
+
+.lib/auth_screen.dart
+[source,dart]
+----
+class _AuthScreenState extends State<AuthScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit({required bool signUp}) async {
+    final email = _email.text.trim();
+    final password = _password.text;
+    try {
+      if (signUp) {
+        final response =
+            await supabase.auth.signUp(email: email, password: password);
+        if (response.session == null) { // <1>
+          _showMessage('Please confirm your email address, then log in.');
+        }
+      } else {
+        await supabase.auth
+            .signInWithPassword(email: email, password: password);
+      }
+    } on AuthException catch (error) { // <2>
+      _showMessage(error.message);
+    }
+  }
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Welcome')),
+      body: Column(
+        children: [
+          TextField(
+            controller: _email,
+            decoration: const InputDecoration(labelText: 'Email'),
+          ),
+          TextField(
+            controller: _password,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'Password'),
+          ),
+          FilledButton(
+            onPressed: () => _submit(signUp: false),
+            child: const Text('Log in'),
+          ),
+          TextButton(
+            onPressed: () => _submit(signUp: true),
+            child: const Text('Create a new account'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+----
+<1> Without a session, the user still has to confirm the email address.
+<2> Contains a message from Supabase, for example that the login data is wrong.
+
+=== Handling the Authentication State
+
+After the login, Supabase returns a *session*. It is sent with every request and tells the database who the user is.
+The package saves it on the device, so users stay logged in after a restart.
+
+One widget listens to the authentication state and decides which screen is shown:
+
+.lib/auth_gate.dart
+[source,dart]
+----
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: supabase.auth.onAuthStateChange,
+      builder: (context, snapshot) => supabase.auth.currentSession == null
+          ? const AuthScreen()
+          : const TodoListScreen(),
+    );
+  }
+}
+----
+
+A `Stream` is similar to a `Future`, but it can deliver many values over time.
+Every login and logout is a new event. Set `home: const AuthGate()` in `main.dart` to use the widget.
+
+=== Logging Out
+
+Add a button to the `AppBar` of the task list. The `AuthGate` then shows the login screen by itself:
+
+.Change in lib/todo_list_screen.dart
+[source,dart]
+----
+actions: [
+  IconButton(
+    icon: const Icon(Icons.logout),
+    onPressed: () => supabase.auth.signOut(),
+  ),
+],
+----
+
+=== Outlook: OAuth and Magic Links
+
+With *OAuth*, users log in with an existing account, for example from Google or GitHub.
+With a *magic link*, they receive an email with a link that logs them in without a password.
+The methods are called `signInWithOAuth` and `signInWithOtp`.

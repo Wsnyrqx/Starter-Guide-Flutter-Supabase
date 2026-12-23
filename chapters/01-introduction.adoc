@@ -1,0 +1,55 @@
+== Introduction
+
+
+=== What is Flutter?
+
+Flutter is an open-source UI framework developed by Google. Its first release was in December 2018 (version 1.0). It lets you develop and build apps for iOS, Android, web and desktop from a single codebase.
+
+Flutter apps are written in *Dart*, a programming language also developed by Google.
+If you already know Java, C# or JavaScript, Dart will feel familiar very quickly.
+
+What makes Flutter special is how it draws the user interface.
+Instead of using the native UI components of each platform,
+Flutter renders everything itself.
+This means your app looks and behaves the same on every device.
+
+=== What is Supabase?
+
+Supabase is an open-source backend-as-a-service <<supabase-docs>>.
+It gives you a ready-to-use backend that you configure through a web dashboard,
+instead of writing server code yourself.
+
+Supabase provides:
+
+* a *PostgreSQL database*, one of the most widely used relational databases
+* *authentication* for signing up and logging in users
+* *storage* for files such as images
+* *realtime* updates that push database changes to your app instantly
+
+Because Supabase is built on PostgreSQL,
+everything you learn here is based on standard SQL
+and is not locked into one provider.
+
+=== Why Flutter and Supabase Work Well Together
+Flutter and Supabase complement each other:
+Flutter takes care of everything the user sees,
+while Supabase takes care of everything behind the scenes.
+
+Supabase offers an official Flutter package, `supabase_flutter` <<supabase-flutter>>,
+which makes connecting the two straightforward.
+With just a few lines of code, your app can read data, log in users or upload files.
+
+=== What You Will Build in This Guide
+
+In this guide you will build your first app with Flutter and Supabase: a ToDo-Tracker.
+
+By the end of this guide the app will be able to:
+
+* register and log in users with email and password 
+* show each user only their own tasks
+* add, complete and delete tasks
+* sync changes between devices in real time
+* let users upload a profile picture
+
+The practical chapters add one feature at a time, so that you can easily follow along.
+To keep the code examples short, the `import` lines are left out. Your editor can add them for you with a quick fix.

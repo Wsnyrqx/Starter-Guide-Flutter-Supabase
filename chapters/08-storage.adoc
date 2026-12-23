@@ -1,0 +1,97 @@
+== File Storage
+
+The last feature is a profile picture. Supabase Storage is made for files like this.
+
+=== Public and Private Buckets
+
+Files are stored in *buckets*, which are similar to top-level folders.
+Files in a *public* bucket can be downloaded by everyone who knows the URL. Files in a *private* bucket need a policy or a temporary signed URL <<supabase-buckets>>.
+Uploading is controlled by policies in both types.
+
+We use a public bucket. Every user gets a folder that is named after their user ID:
+
+.Creating the bucket `avatars`
+[source,sql]
+----
+insert into storage.buckets
+  (id, name, public, file_size_limit, allowed_mime_types)
+values
+  ('avatars', 'avatars', true, 2097152, array['image/jpeg', 'image/png']);
+
+create policy "Users can manage their own avatar"
+  on storage.objects for all to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+----
+
+The bucket only accepts JPEG and PNG images up to 2 MB.
+
+=== Uploading and Displaying Images
+
+The package `image_picker` opens the photo gallery. Add it with `flutter pub add image_picker` and restart the app.
+On iOS you also have to add the key `NSPhotoLibraryUsageDescription` with an explanation to `ios/Runner/Info.plist` <<image-picker>>.
+
+.lib/profile_screen.dart
+[source,dart]
+----
+class _ProfileScreenState extends State<ProfileScreen> {
+  final _bucket = supabase.storage.from('avatars');
+  final _path = '${supabase.auth.currentUser!.id}/avatar';
+  int _version = DateTime.now().millisecondsSinceEpoch;
+
+  Future<void> _changePicture() async {
+    try {
+      final image = await ImagePicker()
+          .pickImage(source: ImageSource.gallery, maxWidth: 512);
+      if (image == null) return;
+      final isPng = image.name.toLowerCase().endsWith('.png');
+      await _bucket.uploadBinary(
+        _path,
+        await image.readAsBytes(),
+        fileOptions: FileOptions(
+          upsert: true, // <1>
+          contentType: image.mimeType ?? (isPng ? 'image/png' : 'image/jpeg'),
+        ),
+      );
+      if (!mounted) return;
+      setState(() => _version = DateTime.now().millisecondsSinceEpoch);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The upload failed.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: Column(
+        children: [
+          Image.network(
+            '${_bucket.getPublicUrl(_path)}?v=$_version', // <2>
+            height: 128,
+            errorBuilder: (context, error, stackTrace) =>
+                const Icon(Icons.account_circle, size: 128),
+          ),
+          FilledButton(
+            onPressed: _changePicture,
+            child: const Text('Change picture'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+----
+<1> Replaces an existing file instead of reporting an error.
+<2> The version changes the URL, so that the old picture is not taken from the cache.
+
+Finally, add an `IconButton` to the task list that opens this screen.

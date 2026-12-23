@@ -1,0 +1,111 @@
+== Setting Up the Development Environment
+
+You need two things before you can start: the Flutter SDK on your computer and a Supabase project in the cloud.
+
+=== Installing the Flutter SDK
+
+The Flutter documentation recommends the installation through Visual Studio Code <<flutter-install>>:
+
+. Install Git and Visual Studio Code.
+. Install the extension _Flutter_ in the Extensions view.
+. Open the Command Palette with kbd:[Ctrl+Shift+P] (kbd:[Cmd+Shift+P] on macOS) and run _Flutter: New Project_.
+. Choose _Download SDK_, pick a folder and click _Clone Flutter_.
+. Click _Add SDK to PATH_ and restart VS Code.
+
+=== Verifying the Setup with `flutter doctor`
+
+The command `flutter doctor` checks your installation and tells you what is missing.
+Only _Flutter_ itself and the platform you develop for need a check mark.
+The web is the easiest platform to start with, because it only needs Chrome.
+
+Create the project and start it:
+
+[source,bash]
+----
+flutter doctor
+flutter create todo_tracker
+cd todo_tracker
+flutter run -d chrome
+----
+
+You should see the counter app that Flutter generates for every new project.
+The app code is in the folder `lib`, and `pubspec.yaml` lists the packages the app uses.
+You can delete `test/widget_test.dart`, because it only tests the counter app.
+
+=== Creating a Supabase Project
+
+Create an account on https://supabase.com and click _New project_.
+Choose a name, a strong database password and a region close to your users.
+After a short time you have your own PostgreSQL database with authentication, storage and realtime.
+
+The most important areas of the dashboard are the _Table Editor_ for viewing rows, the _SQL Editor_ for running SQL statements, _Authentication_ for managing users and _Storage_ for files.
+
+=== Connecting Flutter to Supabase
+
+Add the official package with `flutter pub add supabase_flutter`.
+The app also needs the *project URL* and the *publishable key*, which you find in the _Connect_ dialog of the dashboard.
+Save both in a file called `env.json` next to `pubspec.yaml`:
+
+.env.json
+[source,json]
+----
+{
+  "SUPABASE_URL": "https://your-project.supabase.co",
+  "SUPABASE_KEY": "sb_publishable_your_key"
+}
+----
+
+Then replace the content of `lib/main.dart`:
+
+.lib/main.dart
+[source,dart]
+----
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized(); // <1>
+  await Supabase.initialize( // <2>
+    url: const String.fromEnvironment('SUPABASE_URL'),
+    publishableKey: const String.fromEnvironment('SUPABASE_KEY'),
+  );
+  runApp(const TodoApp());
+}
+
+final supabase = Supabase.instance.client; // <3>
+
+class TodoApp extends StatelessWidget {
+  const TodoApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'ToDo Tracker',
+      theme: ThemeData(colorSchemeSeed: Colors.teal),
+      home: const Scaffold(body: Center(child: Text('Supabase is ready'))),
+    );
+  }
+}
+----
+<1> Prepares Flutter so that plugins can be used before `runApp` is called.
+<2> Creates the Supabase client and restores a saved login, if there is one.
+<3> A short name for the client, because you need it in many places.
+
+Start the app with the configuration file:
+
+[source,bash]
+----
+flutter run -d chrome --dart-define-from-file=env.json
+----
+
+=== Managing API Keys Securely
+
+Supabase has two types of keys, and you must not mix them up <<supabase-keys>>:
+
+.Types of Supabase API keys
+[cols="30,50,20", options="header"]
+|===
+|Key |Purpose |In the app?
+|Publishable key (older: `anon`) |Identifies your project. Access is limited by the rules in the database. |Yes
+|Secret key (older: `service_role`) |Full access for your own servers. Ignores all access rules. |*Never*
+|===
+
+Users can extract everything that is inside an app, including the values from `env.json`.
+The separate file only keeps your configuration out of the code. Add it to `.gitignore`, so that it does not end up in your Git repository.

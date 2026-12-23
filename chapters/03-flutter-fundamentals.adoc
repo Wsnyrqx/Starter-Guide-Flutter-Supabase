@@ -1,0 +1,167 @@
+== Flutter Fundamentals
+
+In this chapter you build the user interface of the ToDo-Tracker.
+The tasks are only kept in memory for now.
+
+=== Widgets as Building Blocks
+
+In Flutter, almost everything you see is a *widget*: a text, a button and even the whole app.
+Widgets are nested inside each other and form the *widget tree*.
+The `build` method of a widget describes what the user interface should look like.
+You do not change elements on the screen yourself. You change the data, and Flutter calls `build` again <<flutter-docs>>.
+
+The data of our app is a list of tasks. This class describes one of them:
+
+.lib/todo.dart
+[source,dart]
+----
+class Todo {
+  const Todo({required this.id, required this.title, this.isDone = false});
+
+  final int id;
+  final String title;
+  final bool isDone;
+}
+----
+
+=== Stateless vs. Stateful Widgets
+
+A `StatelessWidget` only displays what it gets from its parent.
+A `StatefulWidget` has a `State` object with data that can change while the app is running.
+
+One row of the task list is a good example of a stateless widget:
+
+.lib/todo_tile.dart
+[source,dart]
+----
+class TodoTile extends StatelessWidget {
+  const TodoTile({
+    super.key,
+    required this.todo,
+    required this.onToggle,
+    required this.onDelete,
+  });
+
+  final Todo todo;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Checkbox(
+        value: todo.isDone,
+        onChanged: (value) => onToggle(value ?? false),
+      ),
+      title: Text(todo.title),
+      trailing: IconButton(
+        icon: const Icon(Icons.delete_outline),
+        onPressed: onDelete,
+      ),
+    );
+  }
+}
+----
+
+The tile only informs its parent about a tap. This principle is called *data flows down, events flow up*.
+
+=== Layouts: Column, Row and ListView
+
+Layouts are widgets too.
+A `Column` places its children below each other and a `Row` places them next to each other. Neither of them scrolls.
+For long lists you use `ListView.builder`, which only builds the rows that are close to the visible area.
+
+The screen for a new task uses a `Column`:
+
+.lib/add_todo_screen.dart
+[source,dart]
+----
+class AddTodoScreen extends StatefulWidget {
+  const AddTodoScreen({super.key});
+
+  @override
+  State<AddTodoScreen> createState() => _AddTodoScreenState();
+}
+
+class _AddTodoScreenState extends State<AddTodoScreen> {
+  final _title = TextEditingController();
+
+  @override
+  void dispose() {
+    _title.dispose(); // <1>
+    super.dispose();
+  }
+
+  void _save() {
+    final title = _title.text.trim();
+    if (title.isNotEmpty) Navigator.of(context).pop(title); // <2>
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('New task')),
+      body: Column(
+        children: [
+          TextField(controller: _title, maxLength: 200),
+          FilledButton(onPressed: _save, child: const Text('Save')),
+        ],
+      ),
+    );
+  }
+}
+----
+<1> A controller has to be released when the screen is closed.
+<2> Closes the screen and returns the title to the previous screen.
+
+=== Navigation Between Screens
+
+Flutter manages screens like a stack of cards: `push` puts a screen on top, `pop` removes it.
+The list opens the screen from above and waits for the title.
+`TodoListScreen` is a `StatefulWidget` as well. From now on, the examples only show the `State` class, because the first part always looks the same:
+
+.lib/todo_list_screen.dart
+[source,dart]
+----
+class _TodoListScreenState extends State<TodoListScreen> {
+  final List<Todo> _todos = [];
+
+  Future<void> _addTodo() async {
+    final title = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const AddTodoScreen()),
+    );
+    if (title == null || !mounted) return; // <1>
+    setState(() => _todos.add(Todo(id: _todos.length, title: title))); // <2>
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('My tasks')),
+      body: ListView.builder(
+        itemCount: _todos.length,
+        itemBuilder: (context, index) => TodoTile(
+          todo: _todos[index],
+          onToggle: (isDone) {}, // <3>
+          onDelete: () {},
+        ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addTodo,
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+----
+<1> The title is `null` if the user went back without saving.
+<2> `setState` tells Flutter to build the widget again. Without it, the screen stays the same.
+<3> Completing and deleting tasks follows in the next chapter, together with the database.
+
+Finally, set `home: const TodoListScreen()` in `main.dart`.
+
+=== Hot Reload
+
+While `flutter run` is active, press kbd:[r] in the terminal to load your changes.
+This *hot reload* keeps the state, so your tasks are still there.
+A *hot restart* with kbd:[R] starts the app again from `main()` and loses the state <<flutter-hot-reload>>.

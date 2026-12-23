@@ -1,0 +1,22 @@
+== Common Pitfalls and Next Steps
+
+=== Typical Beginner Mistakes
+
+.Problems and solutions
+[cols="45,55", options="header"]
+|===
+|Problem |Solution
+|A query returns an empty list, but the table has rows. |RLS is active and no policy matches. Check the login and the policies.
+|The app sends the same request again and again. |Do not create a `Future` or `Stream` inside `build`.
+|An error appears after closing a screen during a request. |Check `mounted` before you use `context` or `setState`.
+|Changes only appear after reloading. |Add the table to the publication `supabase_realtime`.
+|The release version on Android cannot load data. |Add the internet permission to the main `AndroidManifest.xml`.
+|===
+
+Before you publish an app, make sure that RLS is active for *every* table, that no secret key is part of the app and that you have tested your policies with two different users.
+
+=== Where to Go from Here
+
+You have built an app with a login, a protected database, realtime updates and file uploads.
+Good exercises to continue are due dates, editing the title of a task or a password reset.
+After that, start a small project of your own and add one feature at a time.

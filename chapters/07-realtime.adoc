@@ -1,0 +1,35 @@
+== Realtime Updates
+
+With Supabase Realtime, the database informs the app about changes, so a new task appears on all devices.
+
+=== Subscribing to Database Changes
+
+For realtime updates, the app opens a *WebSocket*, a connection that stays open in both directions.
+Switch the feature on for the table in the SQL Editor <<supabase-realtime>>:
+
+[source,sql]
+----
+alter publication supabase_realtime add table public.todos;
+----
+
+Realtime respects your policies: users only receive inserts and updates for rows they are allowed to read.
+RLS is not applied to _delete_ events, but these only contain the primary key of the deleted row <<supabase-realtime>>.
+
+=== Building a Live-Updating List
+
+In the task list, a stream replaces the `Future` and the method `_loadTodos`:
+
+.Change in lib/todo_list_screen.dart
+[source,dart]
+----
+final Stream<List<Todo>> _todos = supabase
+    .from('todos')
+    .stream(primaryKey: ['id'])
+    .order('created_at', ascending: true)
+    .map((rows) => rows.map(Todo.fromMap).toList());
+----
+
+The stream needs the primary key to find changed rows. It first delivers all rows and then the updated list after each change.
+Replace `FutureBuilder` with `StreamBuilder` and `future:` with `stream:`. Then remove the line with `setState` from `_run`.
+
+To test it, log in with the same user in two browser windows. A new task appears in both of them.

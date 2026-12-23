@@ -1,0 +1,21 @@
+// Formalseiten nach dem Muster des Spengergasse-Seeds.
+
+:sectnums!:
+
+[abstract]
+== Abstract
+
+This thesis is a practical guide for beginners who want to build their first app with Flutter and Supabase.
+Flutter is a framework for creating apps for several platforms from one codebase, and Supabase provides a ready-to-use backend based on PostgreSQL.
+
+The guide follows a single example from beginning to end: a ToDo-Tracker that grows by one feature in each chapter.
+It starts with the installation and the basics of Flutter. After that, it covers reading and writing data, user authentication, access control with Row Level Security, realtime updates and file storage.
+The last chapters show how to structure the code and how to avoid typical beginner mistakes.
+
+Special attention is given to security.
+The guide explains why the API key inside an app cannot be kept secret and why access rules therefore have to be enforced in the database.
+
+The result is a working app in which users can register, manage their own tasks, see changes on all their devices and upload a profile picture.
+Readers can use its structure as a starting point for their own projects.
+
+:sectnums:

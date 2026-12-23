@@ -1,0 +1,70 @@
+== Securing Data with Row Level Security
+
+The app now knows its users, but the database does not make a difference between them yet.
+
+=== Why the Anon Key Is Not a Secret
+
+The publishable key, called `anon` key in older projects, is part of your app, so anyone can read it.
+With the key and the project URL, anyone can send requests to your database without using your app:
+
+.A request without the app
+[source,bash]
+----
+curl "https://your-project.supabase.co/rest/v1/todos" \
+  -H "apikey: sb_publishable_your_key"
+----
+
+With the temporary policy, this command returns the tasks of all users.
+The key only says _which project_ is meant, not _who_ is asking.
+Hiding data in the user interface is therefore no protection. The rules have to be checked in the database.
+
+=== How Row Level Security Works
+
+Row Level Security (RLS) is a feature of PostgreSQL <<postgres-rls>>.
+You write rules, called *policies*, and the database checks them for every single row.
+The condition `using` is checked for existing rows, and `with check` for rows that are about to be saved.
+
+Supabase uses the role `anon` for requests without a login and `authenticated` for logged-in users.
+The function `auth.uid()` returns the ID of the user who sends the request <<supabase-rls>>.
+
+If RLS is active and no policy matches, no rows are accessible.
+This is a safe default: when you forget a policy, a feature does not work, but no data is leaked.
+
+=== Writing Your First Policy
+
+Every task needs an owner. Remove the temporary policy and the test data, then add a new column:
+
+.Adding an owner to every task
+[source,sql]
+----
+drop policy "Temporary: everyone can do everything" on public.todos;
+revoke all on public.todos from anon;
+delete from public.todos;
+
+alter table public.todos
+  add column user_id uuid not null default auth.uid()
+    references auth.users (id) on delete cascade;
+
+create index todos_user_id_idx on public.todos (user_id);
+----
+
+WARNING: `delete from public.todos` removes all rows. Never run it on a table with real data.
+
+`default auth.uid()` fills in the owner automatically, so the Dart code stays the same.
+`on delete cascade` deletes the tasks together with the user account.
+
+One policy is enough, because the same rule applies to all operations:
+
+.Policy for the table `todos`
+[source,sql]
+----
+create policy "Users can manage their own tasks"
+  on public.todos for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+----
+
+The additional `select` makes the query faster, because PostgreSQL can call the function once per statement instead of once per row <<supabase-rls>>.
+
+Always test your policies: register two users and check that each of them only sees their own tasks.
+Then send the `curl` request from above again. It must return an error instead of tasks.
